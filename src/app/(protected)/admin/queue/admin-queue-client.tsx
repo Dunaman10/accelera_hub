@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Clock,
   Eye,
+  FilePlus2,
   FileSearch,
   FileText,
   Inbox,
@@ -243,32 +244,40 @@ export function AdminQueueClient({
           },
         ]}
         actions={
-          showMasterLinks ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/admin/vendors">
-                <Button variant="outline" size="default" className="gap-2">
-                  <Building2 className="size-4 text-brand-teal" />
-                  Master Vendor
-                  {typeof activeVendorsCount === "number" && (
-                    <Badge variant="secondary" className="ml-0.5 text-xs">
-                      {activeVendorsCount}
-                    </Badge>
-                  )}
-                </Button>
-              </Link>
-              <Link href="/admin/users">
-                <Button variant="outline" size="default" className="gap-2">
-                  <Users className="size-4 text-brand-teal" />
-                  Manajemen User
-                  {typeof userCount === "number" && (
-                    <Badge variant="secondary" className="ml-0.5 text-xs">
-                      {userCount}
-                    </Badge>
-                  )}
-                </Button>
-              </Link>
-            </div>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/admin/submissions/new">
+              <Button size="default" className="gap-2">
+                <FilePlus2 className="size-4" />
+                Input Tagihan Mitra
+              </Button>
+            </Link>
+            {showMasterLinks && (
+              <>
+                <Link href="/admin/vendors">
+                  <Button variant="outline" size="default" className="gap-2">
+                    <Building2 className="size-4 text-brand-teal" />
+                    Master Vendor
+                    {typeof activeVendorsCount === "number" && (
+                      <Badge variant="secondary" className="ml-0.5 text-xs">
+                        {activeVendorsCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </Link>
+                <Link href="/admin/users">
+                  <Button variant="outline" size="default" className="gap-2">
+                    <Users className="size-4 text-brand-teal" />
+                    Manajemen User
+                    {typeof userCount === "number" && (
+                      <Badge variant="secondary" className="ml-0.5 text-xs">
+                        {userCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </Link>
+              </>
+            )}
+          </div>
         }
       />
 

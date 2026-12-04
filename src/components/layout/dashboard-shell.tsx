@@ -100,6 +100,11 @@ function getNavigationForRole(role: UserRole): NavItem[] {
           icon: ClipboardCheck,
         },
         {
+          label: "Input Tagihan Mitra",
+          href: "/admin/submissions/new",
+          icon: FilePlus2,
+        },
+        {
           label: "Master Vendor / Mitra",
           href: "/admin/vendors",
           icon: Building2,
@@ -200,6 +205,11 @@ function getNavigationForRole(role: UserRole): NavItem[] {
           icon: ClipboardCheck,
         },
         {
+          label: "Input Tagihan Mitra",
+          href: "/admin/submissions/new",
+          icon: FilePlus2,
+        },
+        {
           label: "Master Vendor / Mitra",
           href: "/admin/vendors",
           icon: Building2,
@@ -290,6 +300,12 @@ function getBreadcrumbs(
     return [
       { label: "Dashboard", href: "/dashboard" },
       { label: "Manajemen User" },
+    ];
+  }
+  if (pathname === "/admin/submissions/new") {
+    return [
+      { label: "Antrean Pemeriksaan", href: "/admin/queue" },
+      { label: "Input Tagihan Mitra" },
     ];
   }
   if (pathname === "/mitra") {

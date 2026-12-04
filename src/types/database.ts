@@ -55,11 +55,62 @@ export type SlaStatus =
   | "Terlambat";
 
 export type DocCategory =
+  | "SURAT_PERMOHONAN"
   | "INVOICE"
-  | "FAKTUR_PAJAK"
+  | "KWITANSI"
+  | "BAPP"
   | "BAST"
   | "PO_KONTRAK"
+  | "SPK_PO_WO"
+  | "NPWP"
+  | "SPPKP"
+  | "FAKTUR_PAJAK"
+  | "SURAT_NON_PKP"
   | "LAINNYA";
+
+export type InputChannel =
+  | "PORTAL_MITRA"
+  | "ADMIN_EMAIL"
+  | "ADMIN_FLASHDISK"
+  | "ADMIN_LOKET";
+
+export interface VerificationDocCheckItem {
+  key: string;
+  label: string;
+  ada: boolean;
+  sesuai: boolean;
+  tidak_sesuai: boolean;
+  catatan: string;
+  tanggal: string;
+}
+
+export interface VerificationSummaryChecks {
+  kelengkapan_dokumen?: "Lengkap & Sesuai" | "Tidak Lengkap" | "";
+  kelengkapan_dokumen_date?: string;
+  kesesuaian_nilai?: "Sesuai" | "Tidak Sesuai" | "";
+  kesesuaian_nilai_date?: string;
+  kesesuaian_kontrak?: "Sesuai" | "Tidak Sesuai" | "";
+  kesesuaian_kontrak_date?: string;
+  kesesuaian_pekerjaan?: "Sesuai" | "Tidak Sesuai" | "";
+  kesesuaian_pekerjaan_date?: string;
+  kesesuaian_pajak?: "Sesuai" | "Tidak Sesuai" | "";
+  kesesuaian_pajak_date?: string;
+  kelayakan_pembayaran?: "Layak" | "Tidak Layak" | "";
+  kelayakan_pembayaran_date?: string;
+  status_akhir?: "APPROVED" | "REVISI" | "DITOLAK" | "";
+  status_akhir_date?: string;
+}
+
+export interface VerificationFindingItem {
+  id: string;
+  temuan: string;
+  tindakan_perbaikan: string;
+  pic: string;
+  target_penyelesaian: string;
+  status: string;
+  tanggal: string;
+  created_by_role?: string;
+}
 
 export interface Database {
   public: {
@@ -69,6 +120,7 @@ export interface Database {
           id: string;
           name: string;
           npwp: string | null;
+          is_pkp: boolean;
           address: string | null;
           pic_name: string | null;
           whatsapp_number: string | null;
@@ -81,6 +133,7 @@ export interface Database {
           id?: string;
           name: string;
           npwp?: string | null;
+          is_pkp?: boolean;
           address?: string | null;
           pic_name?: string | null;
           whatsapp_number?: string | null;
@@ -93,6 +146,7 @@ export interface Database {
           id?: string;
           name?: string;
           npwp?: string | null;
+          is_pkp?: boolean;
           address?: string | null;
           pic_name?: string | null;
           whatsapp_number?: string | null;
@@ -151,8 +205,12 @@ export interface Database {
           softcopy_date: string | null;
           hardcopy_date: string | null;
           invoice_no: string;
+          invoice_date: string | null;
+          billing_period: string | null;
           work_type: string;
           contract_po_no: string | null;
+          addendum_no: string | null;
+          input_channel: string;
           amount: number;
           current_stage: SubmissionStage;
           precheck_status: PrecheckStatus;
@@ -182,8 +240,12 @@ export interface Database {
           softcopy_date?: string | null;
           hardcopy_date?: string | null;
           invoice_no: string;
+          invoice_date?: string | null;
+          billing_period?: string | null;
           work_type: string;
           contract_po_no?: string | null;
+          addendum_no?: string | null;
+          input_channel?: string;
           amount: number;
           current_stage?: SubmissionStage;
           precheck_status?: PrecheckStatus;
@@ -213,8 +275,12 @@ export interface Database {
           softcopy_date?: string | null;
           hardcopy_date?: string | null;
           invoice_no?: string;
+          invoice_date?: string | null;
+          billing_period?: string | null;
           work_type?: string;
           contract_po_no?: string | null;
+          addendum_no?: string | null;
+          input_channel?: string;
           amount?: number;
           current_stage?: SubmissionStage;
           precheck_status?: PrecheckStatus;
@@ -510,6 +576,57 @@ export interface Database {
           },
         ];
       };
+      verification_sheets: {
+        Row: {
+          id: string;
+          submission_id: string;
+          received_from_accelera_date: string | null;
+          doc_checks: Json;
+          summary_checks: Json;
+          findings_list: Json;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          submission_id: string;
+          received_from_accelera_date?: string | null;
+          doc_checks?: Json;
+          summary_checks?: Json;
+          findings_list?: Json;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          submission_id?: string;
+          received_from_accelera_date?: string | null;
+          doc_checks?: Json;
+          summary_checks?: Json;
+          findings_list?: Json;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "verification_sheets_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: true;
+            referencedRelation: "billing_submissions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "verification_sheets_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -587,3 +704,5 @@ export type NationalHoliday =
   Database["public"]["Tables"]["national_holidays"]["Row"];
 export type Notification =
   Database["public"]["Tables"]["notifications"]["Row"];
+export type VerificationSheet =
+  Database["public"]["Tables"]["verification_sheets"]["Row"];

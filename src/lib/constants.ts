@@ -34,51 +34,225 @@ export const STAGE_LABELS: Record<SubmissionStage, string> = {
   CANCELLED: "Dibatalkan",
 };
 
-export const DOC_CATEGORY_META: Array<{
+export type DocRequirementType =
+  | "MANDATORY_MUTLAK"
+  | "MANDATORY"
+  | "KONDISIONAL"
+  | "OPSIONAL";
+
+export interface DocCategoryMetaItem {
   category: DocCategory;
   label: string;
   required: boolean;
+  requirementType: DocRequirementType;
+  taxScope?: "ALL" | "PKP_ONLY" | "NON_PKP_ONLY";
   description: string;
-}> = [
+}
+
+export const ALL_DOC_CATEGORIES: DocCategory[] = [
+  "SURAT_PERMOHONAN",
+  "INVOICE",
+  "KWITANSI",
+  "BAPP",
+  "BAST",
+  "PO_KONTRAK",
+  "SPK_PO_WO",
+  "NPWP",
+  "SPPKP",
+  "FAKTUR_PAJAK",
+  "SURAT_NON_PKP",
+  "LAINNYA",
+];
+
+export const DOC_CATEGORY_META: DocCategoryMetaItem[] = [
+  {
+    category: "SURAT_PERMOHONAN",
+    label: "Surat Permohonan Pembayaran",
+    required: true,
+    requirementType: "MANDATORY",
+    taxScope: "ALL",
+    description:
+      "Surat permohonan pembayaran resmi yang mencantumkan nomor rekening sesuai kontrak (Wajib)",
+  },
   {
     category: "INVOICE",
     label: "Invoice / Tagihan Resmi",
     required: true,
-    description: "Dokumen invoice resmi bertandatangan & bermeterai (Wajib)",
+    requirementType: "MANDATORY_MUTLAK",
+    taxScope: "ALL",
+    description:
+      "Dokumen invoice resmi bertandatangan & bermeterai (Wajib Mutlak)",
+  },
+  {
+    category: "KWITANSI",
+    label: "Kwitansi Bermeterai",
+    required: true,
+    requirementType: "MANDATORY_MUTLAK",
+    taxScope: "ALL",
+    description:
+      "Kwitansi asli bermeterai Rp 10.000 bertandatangan & stempel perusahaan (Wajib Mutlak)",
+  },
+  {
+    category: "BAPP",
+    label: "Berita Acara Penyelesaian Pekerjaan (BAPP)",
+    required: true,
+    requirementType: "MANDATORY",
+    taxScope: "ALL",
+    description:
+      "Dokumen BAPP yang telah ditandatangani Para Pihak sesuai syarat pembayaran (Wajib)",
   },
   {
     category: "BAST",
-    label: "Berita Acara Serah Terima (BAST)",
+    label: "Berita Acara Serah Terima (BAST / BASTP)",
     required: true,
-    description: "BAST atau Berita Acara Penyelesaian Pekerjaan (Wajib)",
+    requirementType: "MANDATORY",
+    taxScope: "ALL",
+    description:
+      "BAST atau Berita Acara Serah Terima Pekerjaan yang ditandatangani Para Pihak (Wajib)",
+  },
+  {
+    category: "PO_KONTRAK",
+    label: "Perjanjian Kontrak / PKS",
+    required: true,
+    requirementType: "MANDATORY_MUTLAK",
+    taxScope: "ALL",
+    description:
+      "Salinan Perjanjian Kerja Sama / Kontrak utama beserta addendum bila ada (Wajib Mutlak)",
+  },
+  {
+    category: "SPK_PO_WO",
+    label: "SPK / PO / WO",
+    required: false,
+    requirementType: "KONDISIONAL",
+    taxScope: "ALL",
+    description:
+      "Surat Perintah Kerja / Purchase Order / Work Order — Wajib bila pekerjaan durasi singkat atau belum termuat di kontrak",
+  },
+  {
+    category: "NPWP",
+    label: "NPWP Perusahaan",
+    required: true,
+    requirementType: "MANDATORY_MUTLAK",
+    taxScope: "ALL",
+    description:
+      "Salinan kartu / surat keterangan NPWP resmi perusahaan Mitra (Wajib Mutlak)",
+  },
+  {
+    category: "SPPKP",
+    label: "SPPKP (Surat Pengukuhan PKP)",
+    required: true,
+    requirementType: "MANDATORY",
+    taxScope: "PKP_ONLY",
+    description:
+      "Salinan Surat Pengukuhan Pengusaha Kena Pajak — Wajib khusus Mitra berstatus PKP",
   },
   {
     category: "FAKTUR_PAJAK",
     label: "Faktur Pajak (e-Faktur)",
-    required: false,
-    description: "Faktur pajak PPN / bukti potong perpajakan bila berlaku",
+    required: true,
+    requirementType: "MANDATORY_MUTLAK",
+    taxScope: "PKP_ONLY",
+    description:
+      "Faktur pajak PPN / e-Faktur resmi — Wajib Mutlak khusus Mitra berstatus PKP",
   },
   {
-    category: "PO_KONTRAK",
-    label: "Salinan PO / Kontrak / SPK",
-    required: false,
-    description: "Dokumen Purchase Order, SPK, atau Perjanjian Kerja Sama",
+    category: "SURAT_NON_PKP",
+    label: "Surat Pernyataan Non-PKP Asli Direksi",
+    required: true,
+    requirementType: "MANDATORY_MUTLAK",
+    taxScope: "NON_PKP_ONLY",
+    description:
+      "Surat pernyataan asli dari Direksi bahwa perusahaan Non-PKP — Wajib Mutlak khusus Mitra Non-PKP",
   },
   {
     category: "LAINNYA",
     label: "Dokumen Pendukung Lainnya",
     required: false,
-    description: "Lampiran pendukung tambahan (Timesheet, Kwitansi, Foto, dll.)",
+    requirementType: "OPSIONAL",
+    taxScope: "ALL",
+    description:
+      "Lampiran spesifik kontrak / pendukung (Daily Report, Statement of Fact, Outturn Report, BAR, Rekap Penimbangan, Bukti Bayar Subkon, Surat Kuasa, Laporan Assessment, dll.)",
   },
 ];
 
+export function getDocCategoryMetaForTaxStatus(
+  isPkp: boolean,
+  requireSpkPoWo = false
+): DocCategoryMetaItem[] {
+  return DOC_CATEGORY_META.filter((item) => {
+    if (item.taxScope === "PKP_ONLY") return isPkp;
+    if (item.taxScope === "NON_PKP_ONLY") return !isPkp;
+    return true;
+  }).map((item) => {
+    if (item.category === "SPK_PO_WO" && requireSpkPoWo) {
+      return {
+        ...item,
+        required: true,
+        requirementType: "MANDATORY" as DocRequirementType,
+      };
+    }
+    return item;
+  });
+}
+
 export const DOC_CATEGORY_LABELS: Record<DocCategory, string> = {
+  SURAT_PERMOHONAN: "Surat Permohonan Pembayaran",
   INVOICE: "Invoice",
+  KWITANSI: "Kwitansi",
+  BAPP: "BAPP",
+  BAST: "BAST / BASTP",
+  PO_KONTRAK: "Perjanjian Kontrak",
+  SPK_PO_WO: "SPK / PO / WO",
+  NPWP: "NPWP",
+  SPPKP: "SPPKP",
   FAKTUR_PAJAK: "Faktur Pajak",
-  BAST: "BAST",
-  PO_KONTRAK: "PO / Kontrak",
-  LAINNYA: "Dokumen Lainnya",
+  SURAT_NON_PKP: "Surat Pernyataan Non-PKP",
+  LAINNYA: "Dokumen Pendukung",
 };
+
+export const INPUT_CHANNEL_LABELS: Record<string, string> = {
+  PORTAL_MITRA: "Portal Mitra (Mandiri)",
+  ADMIN_EMAIL: "Admin Accelera (via Email)",
+  ADMIN_FLASHDISK: "Admin Accelera (via Flashdisk)",
+  ADMIN_LOKET: "Admin Accelera (Loket / Hardcopy)",
+};
+
+export const VERIFICATION_DOC_TEMPLATE: Array<{
+  key: string;
+  label: string;
+  docCategory?: DocCategory;
+}> = [
+  {
+    key: "surat_permohonan",
+    label: "Surat Permohonan Pembayaran",
+    docCategory: "SURAT_PERMOHONAN",
+  },
+  { key: "invoice", label: "Invoice", docCategory: "INVOICE" },
+  { key: "kwitansi", label: "Kwitansi", docCategory: "KWITANSI" },
+  {
+    key: "bapp",
+    label: "BA Penyelesaian Pekerjaan",
+    docCategory: "BAPP",
+  },
+  {
+    key: "bastp",
+    label: "BA Serah Terima Pekerjaan",
+    docCategory: "BAST",
+  },
+  { key: "npwp", label: "NPWP", docCategory: "NPWP" },
+  { key: "sppkp", label: "SPPKP", docCategory: "SPPKP" },
+  { key: "faktur_pajak", label: "Faktur Pajak", docCategory: "FAKTUR_PAJAK" },
+  {
+    key: "surat_non_pkp",
+    label: "Surat Pernyataan Non PKP Asli",
+    docCategory: "SURAT_NON_PKP",
+  },
+  {
+    key: "dokumen_lainnya",
+    label: "Dokumen Lainnya (Kontrak / SPK / Pendukung)",
+    docCategory: "LAINNYA",
+  },
+];
 
 export function getHomeRouteForRole(role?: UserRole | null): string {
   if (!role) return "/login";

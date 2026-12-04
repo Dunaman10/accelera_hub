@@ -18,11 +18,17 @@ const CreateSubmissionSchema = z.object({
     .string({ error: "Nomor Invoice wajib diisi." })
     .trim()
     .min(1, "Nomor Invoice wajib diisi."),
+  invoice_date: z.string().trim().nullable().optional(),
+  billing_period: z.string().trim().nullable().optional(),
   work_type: z
     .string({ error: "Jenis Pekerjaan / Tagihan wajib diisi." })
     .trim()
     .min(1, "Jenis Pekerjaan / Tagihan wajib diisi."),
   contract_po_no: z.string().trim().nullable().optional(),
+  addendum_no: z.string().trim().nullable().optional(),
+  input_channel: z
+    .enum(["PORTAL_MITRA", "ADMIN_EMAIL", "ADMIN_FLASHDISK", "ADMIN_LOKET"])
+    .optional(),
   amount: z.coerce
     .number({ error: "Nilai Tagihan (Rp) harus berupa angka valid." })
     .finite("Nilai Tagihan (Rp) harus berupa angka valid.")
@@ -90,9 +96,16 @@ export async function POST(request: NextRequest) {
 
     const body = parsed.data;
     const invoiceNo = body.invoice_no;
+    const invoiceDate = body.invoice_date || null;
+    const billingPeriod = body.billing_period || null;
     const normalizedInvoiceNo = invoiceNo.toLowerCase();
     const workType = body.work_type;
     const contractPoNo = body.contract_po_no || null;
+    const addendumNo = body.addendum_no || null;
+    const inputChannel =
+      profile.role === "mitra"
+        ? "PORTAL_MITRA"
+        : body.input_channel ?? "ADMIN_LOKET";
     const amount = body.amount;
     const notes = body.notes || null;
 
@@ -191,8 +204,12 @@ export async function POST(request: NextRequest) {
         received_date: nowIso,
         softcopy_date: nowIso,
         invoice_no: invoiceNo,
+        invoice_date: invoiceDate,
+        billing_period: billingPeriod,
         work_type: workType,
         contract_po_no: contractPoNo,
+        addendum_no: addendumNo,
+        input_channel: inputChannel,
         amount,
         current_stage: "PRE_CHECK",
         precheck_status: "Belum Diperiksa",

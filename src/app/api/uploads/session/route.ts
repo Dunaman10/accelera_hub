@@ -22,7 +22,20 @@ const UploadSessionRequestSchema = z.object({
     .trim()
     .min(1, "Parameter submission_id wajib diisi."),
   category: z
-    .enum(["INVOICE", "FAKTUR_PAJAK", "BAST", "PO_KONTRAK", "LAINNYA"])
+    .enum([
+      "SURAT_PERMOHONAN",
+      "INVOICE",
+      "KWITANSI",
+      "BAPP",
+      "BAST",
+      "PO_KONTRAK",
+      "SPK_PO_WO",
+      "NPWP",
+      "SPPKP",
+      "FAKTUR_PAJAK",
+      "SURAT_NON_PKP",
+      "LAINNYA",
+    ])
     .optional(),
   file_name: z
     .string({ error: "Parameter file_name wajib diisi." })

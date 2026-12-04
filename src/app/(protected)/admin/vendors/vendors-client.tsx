@@ -87,6 +87,7 @@ export function VendorsClient({
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [name, setName] = React.useState("");
   const [npwp, setNpwp] = React.useState("");
+  const [isPkp, setIsPkp] = React.useState(true);
   const [address, setAddress] = React.useState("");
   const [picName, setPicName] = React.useState("");
   const [whatsappNumber, setWhatsappNumber] = React.useState("");
@@ -127,6 +128,7 @@ export function VendorsClient({
     setEditingId(null);
     setName("");
     setNpwp("");
+    setIsPkp(true);
     setAddress("");
     setPicName("");
     setWhatsappNumber("");
@@ -139,6 +141,7 @@ export function VendorsClient({
     setEditingId(vendor.id);
     setName(vendor.name);
     setNpwp(vendor.npwp ?? "");
+    setIsPkp(vendor.is_pkp ?? true);
     setAddress(vendor.address ?? "");
     setPicName(vendor.pic_name ?? "");
     setWhatsappNumber(vendor.whatsapp_number ?? "");
@@ -160,6 +163,7 @@ export function VendorsClient({
         id: editingId ?? undefined,
         name,
         npwp,
+        is_pkp: isPkp,
         address,
         pic_name: picName,
         whatsapp_number: whatsappNumber,
@@ -361,7 +365,24 @@ export function VendorsClient({
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
-                      {vendor.npwp || "-"}
+                      <div>{vendor.npwp || "-"}</div>
+                      <div className="mt-1">
+                        {vendor.is_pkp ?? true ? (
+                          <Badge
+                            variant="outline"
+                            className="border-blue-500/30 bg-blue-500/10 text-[10px] font-sans text-blue-700 dark:text-blue-300"
+                          >
+                            PKP
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500/30 bg-amber-500/10 text-[10px] font-sans text-amber-700 dark:text-amber-300"
+                          >
+                            Non-PKP
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <div className="space-y-0.5 text-xs">
@@ -545,6 +566,25 @@ export function VendorsClient({
                 placeholder="Jl. Jend. Sudirman Kav. 10, Jakarta"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-3">
+              <div>
+                <p className="text-xs font-semibold">
+                  Status Perpajakan: PKP (Pengusaha Kena Pajak)
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {isPkp
+                    ? "Mitra PKP wajib melampirkan Faktur Pajak & SPPKP saat penagihan."
+                    : "Mitra Non-PKP wajib melampirkan Surat Pernyataan Non-PKP Asli Direksi."}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={isPkp}
+                onChange={(e) => setIsPkp(e.target.checked)}
+                className="size-4 accent-primary"
               />
             </div>
 

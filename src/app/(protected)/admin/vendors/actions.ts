@@ -14,6 +14,7 @@ export interface VendorPayload {
   id?: string;
   name: string;
   npwp?: string | null;
+  is_pkp?: boolean;
   address?: string | null;
   pic_name?: string | null;
   whatsapp_number?: string | null;
@@ -72,6 +73,7 @@ export async function saveVendorAction(
   const rowValues = {
     name: cleanName,
     npwp: payload.npwp?.trim() || null,
+    is_pkp: payload.is_pkp ?? true,
     address: payload.address?.trim() || null,
     pic_name: payload.pic_name?.trim() || null,
     whatsapp_number: payload.whatsapp_number?.trim() || null,

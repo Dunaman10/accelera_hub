@@ -47,6 +47,8 @@ import {
 import { isStagePaused } from "@/lib/sla";
 import { buildWhatsappFollowupUrl } from "@/lib/notifications";
 import { DocumentViewer } from "@/components/documents/document-viewer";
+import { VerificationSheetPanel } from "@/components/verification/verification-sheet-panel";
+import { MitraRevisionPanel } from "@/app/(protected)/mitra/submissions/[id]/mitra-revision-panel";
 import { SetBreadcrumbLabel } from "@/components/layout/breadcrumb-context";
 import { PageGuide } from "@/components/layout/page-guide";
 import {
@@ -1197,6 +1199,24 @@ export function AdminSubmissionInspectClient({
           </Card>
         </div>
       </div>
+
+      {/* PANEL BANTU UPLOAD REVISI ATAS NAMA MITRA (EMAIL / FLASHDISK / LOKET) */}
+      {(stage === "REVISION_SOFTCOPY" || stage === "REVISION_HARDCOPY") && (
+        <MitraRevisionPanel
+          submission={submission}
+          documents={documents}
+          isPkp={vendor?.is_pkp ?? true}
+          isAdminOnBehalf={true}
+        />
+      )}
+
+      {/* FORM LEMBARAN VERIFIKASI & VALIDASI DOKUMEN PENAGIHAN (O1) */}
+      <VerificationSheetPanel
+        submission={submission}
+        vendor={vendor}
+        documents={documents}
+        roleLabel="Admin Accelera"
+      />
 
       <AlertDialog
         open={confirmAction !== null}

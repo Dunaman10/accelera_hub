@@ -20,12 +20,13 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { DocCategory, Vendor } from "@/types";
+import type { DocCategory, InputChannel, Vendor } from "@/types";
 import {
-  DOC_CATEGORY_META,
   formatBytes,
   formatNumberInputRupiah,
   formatRupiah,
+  getDocCategoryMetaForTaxStatus,
+  INPUT_CHANNEL_LABELS,
   parseRupiahToNumber,
 } from "@/lib/constants";
 import {
@@ -90,11 +91,32 @@ export function NewSubmissionForm({
   const [selectedVendorId, setSelectedVendorId] = React.useState<string>(
     vendor?.id ?? availableVendors[0]?.id ?? ""
   );
+  const [inputChannel, setInputChannel] = React.useState<InputChannel>(
+    isInternalCreator ? "ADMIN_EMAIL" : "PORTAL_MITRA"
+  );
   const [invoiceNo, setInvoiceNo] = React.useState("");
+  const [invoiceDate, setInvoiceDate] = React.useState("");
+  const [billingPeriod, setBillingPeriod] = React.useState("");
   const [workType, setWorkType] = React.useState("");
   const [contractPoNo, setContractPoNo] = React.useState("");
+  const [addendumNo, setAddendumNo] = React.useState("");
   const [amountFormatted, setAmountFormatted] = React.useState("");
   const [notes, setNotes] = React.useState("");
+  const [requireSpkPoWo, setRequireSpkPoWo] = React.useState(false);
+
+  const activeVendor = React.useMemo<Vendor | null>(() => {
+    if (isInternalCreator) {
+      return availableVendors.find((v) => v.id === selectedVendorId) ?? null;
+    }
+    return vendor;
+  }, [isInternalCreator, availableVendors, selectedVendorId, vendor]);
+
+  const activeIsPkp = activeVendor?.is_pkp ?? true;
+
+  const activeDocCategories = React.useMemo(
+    () => getDocCategoryMetaForTaxStatus(activeIsPkp, requireSpkPoWo),
+    [activeIsPkp, requireSpkPoWo]
+  );
 
   // Multi-File Uploader State per Kategori
   const [stagedFiles, setStagedFiles] = React.useState<StagedDocumentItem[]>(
@@ -310,17 +332,23 @@ export function NewSubmissionForm({
       return;
     }
 
-    // Validasi dokumen wajib: INVOICE dan BAST
-    const hasInvoiceDoc = getFilesByCategory("INVOICE").length > 0;
-    const hasBastDoc = getFilesByCategory("BAST").length > 0;
+    // Validasi dinamis seluruh dokumen wajib sesuai status PKP Mitra & kondisi SPK/PO/WO
+    const missingRequiredDocs = activeDocCategories.filter(
+      (meta) => meta.required && getFilesByCategory(meta.category).length === 0
+    );
 
-    if (!hasInvoiceDoc) {
-      toast.error("Dokumen kategori INVOICE wajib diunggah.");
-      return;
-    }
-
-    if (!hasBastDoc) {
-      toast.error("Dokumen kategori BAST wajib diunggah.");
+    if (missingRequiredDocs.length > 0) {
+      const missingLabels = missingRequiredDocs
+        .map((m) => m.label)
+        .slice(0, 3)
+        .join(", ");
+      const moreCount =
+        missingRequiredDocs.length > 3
+          ? ` (+${missingRequiredDocs.length - 3} dokumen lainnya)`
+          : "";
+      toast.error(
+        `Dokumen wajib belum lengkap: ${missingLabels}${moreCount}.`
+      );
       return;
     }
 
@@ -338,8 +366,12 @@ export function NewSubmissionForm({
         },
         body: JSON.stringify({
           invoice_no: invoiceNo.trim(),
+          invoice_date: invoiceDate.trim() || null,
+          billing_period: billingPeriod.trim() || null,
           work_type: workType.trim(),
           contract_po_no: contractPoNo.trim() || null,
+          addendum_no: addendumNo.trim() || null,
+          input_channel: isInternalCreator ? inputChannel : "PORTAL_MITRA",
           amount: numericAmount,
           notes: notes.trim() || null,
           vendor_id: selectedVendorId,
@@ -466,7 +498,11 @@ export function NewSubmissionForm({
       toast.success(
         `Pengajuan Tagihan berhasil dikirim dengan Nomor Agenda: ${submission.agenda_no}`
       );
-      router.push(`/mitra/submissions/${submission.id}`);
+      router.push(
+        isInternalCreator
+          ? `/admin/submissions/${submission.id}`
+          : `/mitra/submissions/${submission.id}`
+      );
       router.refresh();
     } catch (err) {
       toast.error(
@@ -482,17 +518,31 @@ export function NewSubmissionForm({
   return (
     <div className="space-y-6">
       <PageGuide
-        eyebrow="Formulir Pengajuan Tagihan"
-        title="Ajukan Dokumen Tagihan Baru"
-        purpose="Gunakan formulir ini untuk mendaftarkan tagihan baru dan mengunggah berkas softcopy pendukung. Setelah terkirim, sistem langsung menerbitkan Nomor Agenda unik dan mengantrekan berkas ke Admin Accelera."
-        tip="Dokumen wajib minimal: Invoice dan BAST (format PDF/JPG/PNG, maks. 5 MB per file)."
+        eyebrow={
+          isInternalCreator
+            ? "Input Tagihan Atas Nama Mitra (Admin Accelera)"
+            : "Formulir Pengajuan Tagihan"
+        }
+        title={
+          isInternalCreator
+            ? "Input Dokumen Tagihan Mitra (Email / Flashdisk / Loket)"
+            : "Ajukan Dokumen Tagihan Baru"
+        }
+        purpose={
+          isInternalCreator
+            ? "Gunakan formulir ini untuk membantu menginput dan mengunggah dokumen tagihan dari Mitra yang menyerahkan berkas melalui email, flashdisk, atau loket fisik."
+            : "Gunakan formulir ini untuk mendaftarkan tagihan baru dan mengunggah berkas softcopy pendukung. Setelah terkirim, sistem langsung menerbitkan Nomor Agenda unik dan mengantrekan berkas ke Admin Accelera."
+        }
+        tip="Semua dokumen utama bersifat wajib (termasuk 6 dokumen mutlak & penyesuaian status PKP/Non-PKP) kecuali SPK/PO/WO kondisional & Dokumen Pendukung Lainnya."
         topSlot={
           <Link
-            href="/mitra"
+            href={isInternalCreator ? "/admin/queue" : "/mitra"}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" />
-            Kembali ke Daftar Tagihan Mitra
+            {isInternalCreator
+              ? "Kembali ke Antrean Pemeriksaan"
+              : "Kembali ke Daftar Tagihan Mitra"}
           </Link>
         }
         steps={[
@@ -564,30 +614,59 @@ export function NewSubmissionForm({
 
           <CardContent className="space-y-5">
             {isInternalCreator && availableVendors.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="select-vendor">
-                  Perusahaan Mitra / Vendor{" "}
-                  <span className="text-destructive">*</span>
-                </Label>
-                <select
-                  id="select-vendor"
-                  required
-                  disabled={submitting}
-                  value={selectedVendorId}
-                  onChange={(e) => setSelectedVendorId(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-input bg-background px-3.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 dark:bg-card/70"
-                >
-                  <option value="">-- Pilih Perusahaan Mitra --</option>
-                  {availableVendors.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} {v.npwp ? `(${v.npwp})` : ""}
+              <div className="grid gap-4 rounded-xl border border-brand-teal/30 bg-brand-teal/5 p-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="select-vendor">
+                    Perusahaan Mitra / Vendor{" "}
+                    <span className="text-destructive">*</span>
+                  </Label>
+                  <select
+                    id="select-vendor"
+                    required
+                    disabled={submitting}
+                    value={selectedVendorId}
+                    onChange={(e) => setSelectedVendorId(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-input bg-background px-3.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 dark:bg-card/70"
+                  >
+                    <option value="">-- Pilih Perusahaan Mitra --</option>
+                    {availableVendors.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} — {v.is_pkp ?? true ? "PKP" : "Non-PKP"}{" "}
+                        {v.npwp ? `(${v.npwp})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="select-channel">
+                    Saluran Penerimaan Berkas{" "}
+                    <span className="text-destructive">*</span>
+                  </Label>
+                  <select
+                    id="select-channel"
+                    disabled={submitting}
+                    value={inputChannel}
+                    onChange={(e) =>
+                      setInputChannel(e.target.value as InputChannel)
+                    }
+                    className="flex h-10 w-full rounded-lg border border-input bg-background px-3.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 dark:bg-card/70"
+                  >
+                    <option value="ADMIN_EMAIL">
+                      {INPUT_CHANNEL_LABELS.ADMIN_EMAIL}
                     </option>
-                  ))}
-                </select>
+                    <option value="ADMIN_FLASHDISK">
+                      {INPUT_CHANNEL_LABELS.ADMIN_FLASHDISK}
+                    </option>
+                    <option value="ADMIN_LOKET">
+                      {INPUT_CHANNEL_LABELS.ADMIN_LOKET}
+                    </option>
+                  </select>
+                </div>
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="invoice-no">
                   No. Invoice <span className="text-destructive">*</span>
@@ -601,19 +680,55 @@ export function NewSubmissionForm({
                   onChange={(e) => setInvoiceNo(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Segmen pertama nomor invoice akan digunakan pada format Nomor
-                  Agenda otomatis.
+                  Segmen pertama digunakan untuk Nomor Agenda otomatis.
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="contract-po-no">No. PO / Kontrak / SPK</Label>
+                <Label htmlFor="invoice-date">Tanggal Invoice</Label>
+                <Input
+                  id="invoice-date"
+                  type="date"
+                  disabled={submitting}
+                  value={invoiceDate}
+                  onChange={(e) => setInvoiceDate(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="billing-period">Periode Penagihan</Label>
+                <Input
+                  id="billing-period"
+                  disabled={submitting}
+                  placeholder="Contoh: Agustus 2026"
+                  value={billingPeriod}
+                  onChange={(e) => setBillingPeriod(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="contract-po-no">No. Kontrak / SPK</Label>
                 <Input
                   id="contract-po-no"
                   disabled={submitting}
-                  placeholder="Contoh: PO-ACC/2026/089"
+                  placeholder="Contoh: PKS-ACC/2026/089"
                   value={contractPoNo}
                   onChange={(e) => setContractPoNo(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="addendum-no">
+                  No. Addendum / Amendemen Terakhir (Opsional)
+                </Label>
+                <Input
+                  id="addendum-no"
+                  disabled={submitting}
+                  placeholder="Contoh: ADD-01/PKS-ACC/2026"
+                  value={addendumNo}
+                  onChange={(e) => setAddendumNo(e.target.value)}
                 />
               </div>
             </div>
@@ -703,6 +818,46 @@ export function NewSubmissionForm({
           </CardHeader>
 
           <CardContent className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-0.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-foreground">
+                    Status Perpajakan Mitra:
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={
+                      activeIsPkp
+                        ? "border-blue-500/35 bg-blue-500/12 text-blue-700 dark:text-blue-300"
+                        : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                    }
+                  >
+                    {activeIsPkp
+                      ? "PKP (Pengusaha Kena Pajak)"
+                      : "Non-PKP"}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground">
+                  {activeIsPkp
+                    ? "Wajib melampirkan Faktur Pajak (e-Faktur) & SPPKP."
+                    : "Wajib melampirkan Surat Pernyataan Non-PKP Asli dari Direksi (menggantikan Faktur Pajak)."}
+                </p>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={requireSpkPoWo}
+                  disabled={submitting}
+                  onChange={(e) => setRequireSpkPoWo(e.target.checked)}
+                  className="size-4 accent-primary"
+                />
+                <span className="font-medium text-foreground">
+                  Pekerjaan durasi singkat (Wajib SPK/PO/WO)
+                </span>
+              </label>
+            </div>
+
             <input
               ref={replaceInputRef}
               type="file"
@@ -714,7 +869,7 @@ export function NewSubmissionForm({
               }}
             />
 
-            {DOC_CATEGORY_META.map((meta) => {
+            {activeDocCategories.map((meta) => {
               const categoryFiles = getFilesByCategory(meta.category);
               const isCompressing = compressingCategory === meta.category;
               const isDragging = draggingCategory === meta.category;
@@ -770,8 +925,17 @@ export function NewSubmissionForm({
                           <span className="text-sm font-semibold text-foreground">
                             {meta.label}
                           </span>
-                          {meta.required ? (
+                          {meta.requirementType === "MANDATORY_MUTLAK" ? (
+                            <Badge variant="default">Wajib Mutlak</Badge>
+                          ) : meta.required ? (
                             <Badge variant="default">Wajib</Badge>
+                          ) : meta.requirementType === "KONDISIONAL" ? (
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                            >
+                              Kondisional
+                            </Badge>
                           ) : (
                             <Badge variant="outline">Opsional</Badge>
                           )}

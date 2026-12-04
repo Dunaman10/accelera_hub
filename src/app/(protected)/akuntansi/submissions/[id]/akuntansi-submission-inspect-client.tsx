@@ -37,6 +37,7 @@ import {
 import { formatTerbilangRupiah } from "@/lib/format-terbilang";
 import { isStagePaused } from "@/lib/sla";
 import { DocumentViewer } from "@/components/documents/document-viewer";
+import { VerificationSheetPanel } from "@/components/verification/verification-sheet-panel";
 import { SetBreadcrumbLabel } from "@/components/layout/breadcrumb-context";
 import { PageGuide } from "@/components/layout/page-guide";
 import {
@@ -748,6 +749,13 @@ export function AkuntansiSubmissionInspectClient({
           </Card>
         </div>
       </div>
+
+      <VerificationSheetPanel
+        submission={submission}
+        vendor={vendor}
+        documents={documents}
+        roleLabel="Akuntansi"
+      />
 
       <AlertDialog
         open={confirmDecision !== null}

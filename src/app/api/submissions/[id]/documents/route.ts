@@ -5,7 +5,20 @@ import type { DocCategory } from "@/types";
 
 const SaveDocumentSchema = z.object({
   category: z.enum(
-    ["INVOICE", "FAKTUR_PAJAK", "BAST", "PO_KONTRAK", "LAINNYA"],
+    [
+      "SURAT_PERMOHONAN",
+      "INVOICE",
+      "KWITANSI",
+      "BAPP",
+      "BAST",
+      "PO_KONTRAK",
+      "SPK_PO_WO",
+      "NPWP",
+      "SPPKP",
+      "FAKTUR_PAJAK",
+      "SURAT_NON_PKP",
+      "LAINNYA",
+    ],
     { error: "Kategori dokumen tidak valid." }
   ),
   file_name: z

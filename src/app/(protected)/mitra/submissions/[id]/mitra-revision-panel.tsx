@@ -19,9 +19,9 @@ import type {
 } from "@/types";
 import {
   DOC_CATEGORY_LABELS,
-  DOC_CATEGORY_META,
   formatBytes,
   formatDateTimeWIB,
+  getDocCategoryMetaForTaxStatus,
   STAGE_LABELS,
 } from "@/lib/constants";
 import {
@@ -66,13 +66,21 @@ const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 interface MitraRevisionPanelProps {
   submission: BillingSubmission;
   documents: SubmissionDocument[];
+  isPkp?: boolean;
+  isAdminOnBehalf?: boolean;
 }
 
 export function MitraRevisionPanel({
   submission,
   documents,
+  isPkp = true,
+  isAdminOnBehalf = false,
 }: MitraRevisionPanelProps) {
   const router = useRouter();
+  const activeDocCategories = React.useMemo(
+    () => getDocCategoryMetaForTaxStatus(isPkp),
+    [isPkp]
+  );
 
   const [uploadingCategory, setUploadingCategory] =
     React.useState<DocCategory | null>(null);
@@ -230,7 +238,9 @@ export function MitraRevisionPanel({
             action: "mitra_resubmit",
             notes:
               resubmitNotes.trim() ||
-              "Mitra telah memperbarui dokumen revisi dan mengirim ulang pengajuan.",
+              (isAdminOnBehalf
+                ? "Admin Accelera telah mengunggah dokumen revisi atas nama Mitra dan mengirim ulang pengajuan."
+                : "Mitra telah memperbarui dokumen revisi dan mengirim ulang pengajuan."),
           }),
         }
       );
@@ -271,12 +281,14 @@ export function MitraRevisionPanel({
             <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
             <div>
               <CardTitle className="text-base text-destructive">
-                Tindak Lanjut Revisi Dokumen ({STAGE_LABELS[submission.current_stage]})
+                {isAdminOnBehalf
+                  ? `Bantu Unggah Revisi Atas Nama Mitra (${STAGE_LABELS[submission.current_stage]})`
+                  : `Tindak Lanjut Revisi Dokumen (${STAGE_LABELS[submission.current_stage]})`}
               </CardTitle>
               <CardDescription className="mt-1 text-sm">
-                Unggah dokumen pengganti pada kategori yang memerlukan perbaikan,
-                lalu klik tombol <strong>&ldquo;Kirim Ulang Pengajuan&rdquo;</strong>{" "}
-                di bawah. File versi lama tetap tersimpan aman untuk jejak audit.
+                {isAdminOnBehalf
+                  ? "Jika Mitra menyerahkan berkas perbaikan melalui email, flashdisk, atau loket, Anda dapat langsung mengunggah dokumen revisinya di sini lalu kirim ulang agar SLA aktif kembali."
+                  : "Unggah dokumen pengganti pada kategori yang memerlukan perbaikan, lalu klik tombol \"Kirim Ulang Pengajuan\" di bawah. File versi lama tetap tersimpan aman untuk jejak audit."}
               </CardDescription>
             </div>
           </div>
@@ -299,7 +311,7 @@ export function MitraRevisionPanel({
       </CardHeader>
 
       <CardContent className="space-y-3.5">
-        {DOC_CATEGORY_META.map((meta) => {
+        {activeDocCategories.map((meta) => {
           const { allInCat, latestDoc } = getCategoryDocs(meta.category);
           const isUploadingThis = uploadingCategory === meta.category;
           const isDraggingThis = draggingCategory === meta.category;
