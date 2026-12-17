@@ -7,13 +7,6 @@ import {
 } from "@/lib/google-drive";
 import type { DocCategory } from "@/types";
 
-const ALLOWED_MIME_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-]);
-
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const UploadSessionRequestSchema = z.object({
@@ -107,17 +100,6 @@ export async function POST(request: NextRequest) {
     const fileName = body.file_name;
     const mimeType = body.mime_type.toLowerCase();
     const fileSizeBytes = body.file_size_bytes;
-
-    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Format file tidak didukung. Hanya file .pdf, .jpg, .jpeg, dan .png yang diizinkan.",
-        },
-        { status: 400 }
-      );
-    }
 
     // Ambil pengajuan menggunakan client ber-RLS (Mitra A tidak akan pernah menemukan pengajuan Mitra B)
     const { data: submission, error: subError } = await supabase

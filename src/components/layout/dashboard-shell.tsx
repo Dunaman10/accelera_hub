@@ -395,6 +395,30 @@ function DashboardShellInner({
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
+  // Session Keep-Alive global untuk seluruh role (Admin, PIC, Akuntansi, Mitra, dll.)
+  // agar tidak ter-logout saat proses verifikasi atau penginputan memakan waktu lama
+  React.useEffect(() => {
+    const supabase = createClient();
+    const keepSessionAlive = () => {
+      supabase.auth.refreshSession().catch(() => {
+        // Abaikan error jaringan sementara; akan dicoba lagi pada interval berikutnya
+      });
+    };
+
+    const intervalId = window.setInterval(keepSessionAlive, 8 * 60 * 1000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        keepSessionAlive();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
   const navItems = React.useMemo(
     () => getNavigationForRole(profile.role),
     [profile.role]

@@ -12,9 +12,13 @@ import type {
 const DocCheckItemSchema = z.object({
   key: z.string().min(1),
   label: z.string().min(1),
+  requirement_type: z
+    .enum(["MANDATORI", "NON_MANDATORI", "KONDISIONAL"])
+    .optional(),
   ada: z.boolean().default(false),
   sesuai: z.boolean().default(false),
   tidak_sesuai: z.boolean().default(false),
+  detail_checks: z.record(z.string(), z.boolean()).optional(),
   catatan: z.string().default(""),
   tanggal: z.string().default(""),
 });

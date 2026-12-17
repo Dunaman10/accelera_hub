@@ -51,16 +51,6 @@ import {
 } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 
-const ALLOWED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"];
-const ALLOWED_MIMES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-]);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 interface MitraRevisionPanelProps {
@@ -108,21 +98,6 @@ export function MitraRevisionPanel({
   ) {
     if (!fileList || fileList.length === 0) return;
     const rawFile = fileList[0];
-
-    const lowerName = rawFile.name.toLowerCase();
-    const lowerMime = rawFile.type.toLowerCase();
-    const hasValidExt = ALLOWED_EXTENSIONS.some((ext) =>
-      lowerName.endsWith(ext)
-    );
-    const hasValidMime =
-      ALLOWED_MIMES.has(lowerMime) || lowerMime.startsWith("image/");
-
-    if (!hasValidExt && !hasValidMime) {
-      toast.error(
-        `File "${rawFile.name}" ditolak. Hanya format .pdf, .jpg, .jpeg, atau .png yang diizinkan.`
-      );
-      return;
-    }
 
     setUploadingCategory(category);
     setUploadProgress(5);
@@ -393,7 +368,6 @@ export function MitraRevisionPanel({
                   <input
                     id={inputId}
                     type="file"
-                    accept=".pdf,image/*"
                     disabled={uploadingCategory !== null || resubmitting}
                     onChange={(e) => {
                       handleUploadRevisionFile(meta.category, e.target.files);

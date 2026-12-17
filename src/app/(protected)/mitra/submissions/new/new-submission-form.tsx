@@ -13,7 +13,9 @@ import {
   FileText,
   HardDriveUpload,
   Loader2,
+  Plus,
   RefreshCw,
+  Save,
   Sparkles,
   Trash2,
   Upload,
@@ -24,16 +26,17 @@ import type { DocCategory, InputChannel, Vendor } from "@/types";
 import {
   formatBytes,
   formatNumberInputRupiah,
-  formatRupiah,
   getDocCategoryMetaForTaxStatus,
   INPUT_CHANNEL_LABELS,
   parseRupiahToNumber,
 } from "@/lib/constants";
+import { formatTerbilangRupiah } from "@/lib/format-terbilang";
 import {
   compressImageIfNeeded,
   uploadFileToGoogleDriveResumable,
 } from "@/lib/image-compression";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 import { PageGuide } from "@/components/layout/page-guide";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,16 +52,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-const ALLOWED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"];
-const ALLOWED_MIMES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-]);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 interface StagedDocumentItem {
@@ -138,6 +131,149 @@ export function NewSubmissionForm({
     null
   );
 
+  // Draft Auto-Save & Session Keep-Alive
+  const draftStorageKey = React.useMemo(
+    () =>
+      `accelera_submission_draft_${isInternalCreator ? "admin" : vendor?.id ?? "mitra"}`,
+    [isInternalCreator, vendor?.id]
+  );
+  const [draftLoaded, setDraftLoaded] = React.useState(false);
+
+  // 1. Session Keep-Alive: cegah logout otomatis saat mitra lama mengisi form
+  React.useEffect(() => {
+    const supabase = createClient();
+    const keepSessionAlive = () => {
+      supabase.auth.refreshSession().catch(() => {
+        // Abaikan error jaringan sementara; akan dicoba lagi pada interval berikutnya
+      });
+    };
+
+    const intervalId = window.setInterval(keepSessionAlive, 8 * 60 * 1000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        keepSessionAlive();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  // 2. Restore Draft dari localStorage saat halaman dibuka
+  React.useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<{
+          selectedVendorId: string;
+          inputChannel: InputChannel;
+          invoiceNo: string;
+          invoiceDate: string;
+          billingPeriod: string;
+          workType: string;
+          contractPoNo: string;
+          addendumNo: string;
+          amountFormatted: string;
+          notes: string;
+          requireSpkPoWo: boolean;
+        }>;
+        if (parsed.selectedVendorId && isInternalCreator) {
+          setSelectedVendorId(parsed.selectedVendorId);
+        }
+        if (parsed.inputChannel && isInternalCreator) {
+          setInputChannel(parsed.inputChannel);
+        }
+        if (typeof parsed.invoiceNo === "string") setInvoiceNo(parsed.invoiceNo);
+        if (typeof parsed.invoiceDate === "string") setInvoiceDate(parsed.invoiceDate);
+        if (typeof parsed.billingPeriod === "string") setBillingPeriod(parsed.billingPeriod);
+        if (typeof parsed.workType === "string") setWorkType(parsed.workType);
+        if (typeof parsed.contractPoNo === "string") setContractPoNo(parsed.contractPoNo);
+        if (typeof parsed.addendumNo === "string") setAddendumNo(parsed.addendumNo);
+        if (typeof parsed.amountFormatted === "string") setAmountFormatted(parsed.amountFormatted);
+        if (typeof parsed.notes === "string") setNotes(parsed.notes);
+        if (typeof parsed.requireSpkPoWo === "boolean") setRequireSpkPoWo(parsed.requireSpkPoWo);
+        toast.info("Draft pengajuan sebelumnya dimuat otomatis.");
+      }
+    } catch {
+      // Abaikan jika localStorage tidak tersedia / rusak
+    } finally {
+      setDraftLoaded(true);
+    }
+  }, [draftStorageKey, isInternalCreator]);
+
+  const saveDraftToStorage = React.useCallback(
+    (showToast = false) => {
+      try {
+        const hasContent =
+          invoiceNo.trim() !== "" ||
+          invoiceDate !== "" ||
+          billingPeriod.trim() !== "" ||
+          workType.trim() !== "" ||
+          contractPoNo.trim() !== "" ||
+          addendumNo.trim() !== "" ||
+          amountFormatted.trim() !== "" ||
+          notes.trim() !== "";
+
+        if (!hasContent) {
+          if (showToast) {
+            toast.info("Belum ada data isian untuk disimpan sebagai draft.");
+          }
+          return;
+        }
+
+        window.localStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({
+            selectedVendorId,
+            inputChannel,
+            invoiceNo,
+            invoiceDate,
+            billingPeriod,
+            workType,
+            contractPoNo,
+            addendumNo,
+            amountFormatted,
+            notes,
+            requireSpkPoWo,
+            savedAt: new Date().toISOString(),
+          })
+        );
+        if (showToast) {
+          toast.success(
+            "Draft berhasil disimpan. Anda dapat melanjutkannya kapan saja."
+          );
+        }
+      } catch {
+        if (showToast) {
+          toast.error("Gagal menyimpan draft ke browser.");
+        }
+      }
+    },
+    [
+      draftStorageKey,
+      selectedVendorId,
+      inputChannel,
+      invoiceNo,
+      invoiceDate,
+      billingPeriod,
+      workType,
+      contractPoNo,
+      addendumNo,
+      amountFormatted,
+      notes,
+      requireSpkPoWo,
+    ]
+  );
+
+  // 3. Auto-save setiap ada perubahan input & sebelum pindah/refresh halaman
+  React.useEffect(() => {
+    if (!draftLoaded) return;
+    saveDraftToStorage(false);
+  }, [draftLoaded, saveDraftToStorage]);
+
   const numericAmount = React.useMemo(
     () => parseRupiahToNumber(amountFormatted),
     [amountFormatted]
@@ -159,21 +295,6 @@ export function NewSubmissionForm({
       const additions: StagedDocumentItem[] = [];
 
       for (const rawFile of rawFiles) {
-        const lowerName = rawFile.name.toLowerCase();
-        const lowerMime = rawFile.type.toLowerCase();
-        const hasValidExt = ALLOWED_EXTENSIONS.some((ext) =>
-          lowerName.endsWith(ext)
-        );
-        const hasValidMime =
-          ALLOWED_MIMES.has(lowerMime) || lowerMime.startsWith("image/");
-
-        if (!hasValidExt && !hasValidMime) {
-          toast.error(
-            `File "${rawFile.name}" ditolak. Hanya format .pdf, .jpg, .jpeg, atau .png yang diizinkan.`
-          );
-          continue;
-        }
-
         // Lakukan kompresi canvas otomatis bila file berupa foto (.jpg/.png) > 1 MB
         const compressedResult = await compressImageIfNeeded(rawFile);
         const processedFile = compressedResult.file;
@@ -235,21 +356,6 @@ export function NewSubmissionForm({
     }
 
     const rawFile = fileList[0];
-    const lowerName = rawFile.name.toLowerCase();
-    const lowerMime = rawFile.type.toLowerCase();
-    const hasValidExt = ALLOWED_EXTENSIONS.some((ext) =>
-      lowerName.endsWith(ext)
-    );
-    const hasValidMime =
-      ALLOWED_MIMES.has(lowerMime) || lowerMime.startsWith("image/");
-
-    if (!hasValidExt && !hasValidMime) {
-      toast.error(
-        `File "${rawFile.name}" ditolak. Hanya format .pdf, .jpg, .jpeg, atau .png yang diizinkan.`
-      );
-      setReplacingItem(null);
-      return;
-    }
 
     setCompressingCategory(replacingItem.category);
     try {
@@ -332,22 +438,10 @@ export function NewSubmissionForm({
       return;
     }
 
-    // Validasi dinamis seluruh dokumen wajib sesuai status PKP Mitra & kondisi SPK/PO/WO
-    const missingRequiredDocs = activeDocCategories.filter(
-      (meta) => meta.required && getFilesByCategory(meta.category).length === 0
-    );
-
-    if (missingRequiredDocs.length > 0) {
-      const missingLabels = missingRequiredDocs
-        .map((m) => m.label)
-        .slice(0, 3)
-        .join(", ");
-      const moreCount =
-        missingRequiredDocs.length > 3
-          ? ` (+${missingRequiredDocs.length - 3} dokumen lainnya)`
-          : "";
+    // Dokumen bebas disesuaikan dengan tata cara pembayaran pada Perjanjian (minimal 1 file diunggah)
+    if (stagedFiles.length === 0) {
       toast.error(
-        `Dokumen wajib belum lengkap: ${missingLabels}${moreCount}.`
+        "Unggah minimal 1 dokumen penagihan sesuai tata cara pembayaran pada Perjanjian."
       );
       return;
     }
@@ -493,6 +587,12 @@ export function NewSubmissionForm({
           progress: 100,
           driveFileId: driveFile.id,
         });
+      }
+
+      try {
+        window.localStorage.removeItem(draftStorageKey);
+      } catch {
+        // Abaikan error localStorage
       }
 
       toast.success(
@@ -775,7 +875,7 @@ export function NewSubmissionForm({
                 </div>
                 {numericAmount > 0 && (
                   <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    Terbaca: {formatRupiah(numericAmount)}
+                    Terbilang: {formatTerbilangRupiah(numericAmount)}
                   </p>
                 )}
               </div>
@@ -861,7 +961,6 @@ export function NewSubmissionForm({
             <input
               ref={replaceInputRef}
               type="file"
-              accept=".pdf,image/*"
               className="sr-only"
               onChange={(e) => {
                 handleReplaceFileChange(e.target.files);
@@ -925,20 +1024,7 @@ export function NewSubmissionForm({
                           <span className="text-sm font-semibold text-foreground">
                             {meta.label}
                           </span>
-                          {meta.requirementType === "MANDATORY_MUTLAK" ? (
-                            <Badge variant="default">Wajib Mutlak</Badge>
-                          ) : meta.required ? (
-                            <Badge variant="default">Wajib</Badge>
-                          ) : meta.requirementType === "KONDISIONAL" ? (
-                            <Badge
-                              variant="outline"
-                              className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                            >
-                              Kondisional
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline">Opsional</Badge>
-                          )}
+                          <Badge variant="outline">Sesuai Perjanjian</Badge>
                           {categoryFiles.length > 0 && (
                             <Badge
                               variant="outline"
@@ -963,7 +1049,6 @@ export function NewSubmissionForm({
                         id={inputId}
                         type="file"
                         multiple
-                        accept=".pdf,image/*"
                         disabled={submitting || isCompressing}
                         onChange={(e) => {
                           handleSelectFiles(meta.category, e.target.files);
@@ -977,6 +1062,11 @@ export function NewSubmissionForm({
                             <>
                               <Loader2 className="size-3.5 animate-spin text-brand-teal" />
                               Mengompresi...
+                            </>
+                          ) : categoryFiles.length > 0 ? (
+                            <>
+                              <Plus className="size-3.5 text-brand-teal" />
+                              Tambah File
                             </>
                           ) : (
                             <>
@@ -1062,28 +1152,30 @@ export function NewSubmissionForm({
                                 )}
                                 {!submitting && (
                                   <>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="xs"
-                                      onClick={() => triggerReplaceFile(item)}
-                                      className="gap-1"
-                                      title="Ganti file ini"
-                                    >
-                                      <RefreshCw className="size-3" />
-                                      Ganti
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon-xs"
-                                      onClick={() =>
-                                        handleRemoveFile(item.localId)
-                                      }
-                                      title="Hapus file"
-                                    >
-                                      <Trash2 className="size-3.5 text-destructive" />
-                                    </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={() => triggerReplaceFile(item)}
+                                        className="gap-1"
+                                        title="Revisi atau ganti file ini sebelum dikirim"
+                                      >
+                                        <RefreshCw className="size-3" />
+                                        Revisi / Ganti
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={() =>
+                                          handleRemoveFile(item.localId)
+                                        }
+                                        className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                        title="Batalkan / hapus file ini sebelum dikirim"
+                                      >
+                                        <Trash2 className="size-3" />
+                                        Batal
+                                      </Button>
                                   </>
                                 )}
                               </div>
@@ -1128,7 +1220,7 @@ export function NewSubmissionForm({
                   <strong className="text-foreground">
                     {stagedFiles.length} file
                   </strong>{" "}
-                  (Wajib: INVOICE &amp; BAST)
+                  (Sesuaikan dengan tata cara pembayaran pada Perjanjian)
                 </span>
               )}
             </div>
@@ -1144,6 +1236,16 @@ export function NewSubmissionForm({
                   Batal
                 </Button>
               </Link>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={submitting}
+                onClick={() => saveDraftToStorage(true)}
+                className="w-full gap-2 sm:w-auto"
+              >
+                <Save className="size-4" />
+                Simpan Draft
+              </Button>
               <Button
                 type="submit"
                 size="lg"

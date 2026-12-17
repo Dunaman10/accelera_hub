@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { DetailPageSkeleton } from "@/components/ui/page-skeletons";
 import { AdminSubmissionInspectClient } from "./admin-submission-inspect-client";
 
+export const dynamic = "force-dynamic";
+
 async function AdminSubmissionDetailContent({
   params,
 }: {

@@ -77,9 +77,11 @@ export type InputChannel =
 export interface VerificationDocCheckItem {
   key: string;
   label: string;
+  requirement_type?: "MANDATORI" | "NON_MANDATORI" | "KONDISIONAL";
   ada: boolean;
   sesuai: boolean;
   tidak_sesuai: boolean;
+  detail_checks?: Record<string, boolean>;
   catatan: string;
   tanggal: string;
 }

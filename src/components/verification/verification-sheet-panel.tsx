@@ -44,6 +44,15 @@ interface VerificationSheetPanelProps {
   roleLabel?: string;
 }
 
+const DOC_DETAIL_CHECKLIST = [
+  { key: "no", label: "No" },
+  { key: "tanggal", label: "Tanggal" },
+  { key: "nominal", label: "Nominal" },
+  { key: "nama_pekerjaan", label: "Nama Pekerjaan" },
+  { key: "periode", label: "Durasi/Periode" },
+  { key: "pejabat_ttd", label: "Pejabat TTD" },
+] as const;
+
 export function VerificationSheetPanel({
   submission,
   vendor,
@@ -385,6 +394,7 @@ export function VerificationSheetPanel({
                     <tr>
                       <th className="w-9 px-2.5 py-2 text-center">No</th>
                       <th className="px-2.5 py-2">Dokumen yang Diverifikasi</th>
+                      <th className="w-36 px-2.5 py-2">Sifat Dokumen</th>
                       <th className="w-14 px-2 py-2 text-center">Ada</th>
                       <th className="w-16 px-2 py-2 text-center">Sesuai</th>
                       <th className="w-20 px-2 py-2 text-center">
@@ -400,8 +410,73 @@ export function VerificationSheetPanel({
                         <td className="px-2.5 py-2 text-center font-mono text-muted-foreground">
                           {idx + 1}
                         </td>
-                        <td className="px-2.5 py-2 font-medium text-foreground">
-                          {item.label}
+                        <td className="px-3 py-3 font-medium text-foreground">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-foreground">
+                              {item.label}
+                            </span>
+                            {(() => {
+                              const checkedCount = DOC_DETAIL_CHECKLIST.filter(
+                                (dc) => Boolean(item.detail_checks?.[dc.key])
+                              ).length;
+                              return checkedCount > 0 ? (
+                                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-500">
+                                  {checkedCount}/{DOC_DETAIL_CHECKLIST.length}
+                                </span>
+                              ) : null;
+                            })()}
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {DOC_DETAIL_CHECKLIST.map((dc) => {
+                              const checked = Boolean(
+                                item.detail_checks?.[dc.key]
+                              );
+                              return (
+                                <label
+                                  key={dc.key}
+                                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors select-none ${
+                                    checked
+                                      ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-400"
+                                      : "border-border/70 bg-muted/30 text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground"
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) =>
+                                      updateDocCheck(item.key, {
+                                        detail_checks: {
+                                          ...(item.detail_checks ?? {}),
+                                          [dc.key]: e.target.checked,
+                                        },
+                                      })
+                                    }
+                                    className="size-3 accent-emerald-500"
+                                  />
+                                  {dc.label}
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <select
+                            aria-label={`Sifat dokumen ${item.label}`}
+                            value={item.requirement_type ?? "MANDATORI"}
+                            onChange={(e) =>
+                              updateDocCheck(item.key, {
+                                requirement_type: e.target.value as
+                                  | "MANDATORI"
+                                  | "NON_MANDATORI"
+                                  | "KONDISIONAL",
+                              })
+                            }
+                            className="h-7 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground"
+                          >
+                            <option value="MANDATORI">Mandatori</option>
+                            <option value="NON_MANDATORI">Non-Mandatori</option>
+                            <option value="KONDISIONAL">Kondisional</option>
+                          </select>
                         </td>
                         <td className="px-2 py-2 text-center">
                           <input
