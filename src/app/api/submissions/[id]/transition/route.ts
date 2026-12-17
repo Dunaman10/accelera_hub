@@ -786,18 +786,18 @@ export async function POST(
         }
 
         nextVerificationStatus = "Lulus";
-        nextStage = "ACCOUNTING_APPROVAL";
-        nextFinalStatus = "Dalam Proses";
-        nextFollowupAction = "Tidak Ada";
+        nextStage = "COMPLETED";
+        nextFinalStatus = "Selesai";
+        nextFollowupAction = "Selesai";
         nextFindings = rawFindings || null;
         closeLogDecision = "approved";
-        decisionLabel = "Disetujui PIC Usaha -> Teruskan ke Akuntansi";
+        decisionLabel = "Disetujui PIC Usaha -> Selesai (Final)";
         logNotes =
           logNotes ||
           rawFindings ||
-          "Substansi pekerjaan, BAST, dan nilai tagihan telah disetujui oleh PIC Usaha. Diteruskan ke tahap Approval Akuntansi (Target SLA: 2 Hari Kerja).";
-        notificationTitle = `Disetujui PIC Usaha (${submission.agenda_no})`;
-        notificationMessage = `Substansi pekerjaan untuk invoice ${submission.invoice_no} telah disetujui oleh PIC Usaha dan kini memasuki tahap Validasi Akuntansi & Perpajakan.`;
+          "Substansi pekerjaan, BAST, dan nilai tagihan telah disetujui oleh PIC Usaha (Final). Proses verifikasi selesai.";
+        notificationTitle = `Disetujui PIC Usaha — Selesai (${submission.agenda_no})`;
+        notificationMessage = `Substansi pekerjaan untuk invoice ${submission.invoice_no} telah disetujui oleh PIC Usaha dan dinyatakan Selesai.`;
         break;
       }
 

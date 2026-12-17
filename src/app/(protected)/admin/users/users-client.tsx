@@ -68,8 +68,6 @@ const ALL_ROLES: UserRole[] = [
   "mitra",
   "admin_accelera",
   "pic_usaha",
-  "akuntansi",
-  "divisi_usaha",
   "super_admin",
 ];
 
